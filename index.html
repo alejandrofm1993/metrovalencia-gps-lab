@@ -1,0 +1,597 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7">
+<title>Metrovalencia · LAB 5G</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f2f2f7;
+  --card: #ffffff;
+  --text: #1c1c1e;
+  --secondary: #8e8e93;
+  --line: #e5e5ea;
+  --blue: #007aff;
+  --green: #34c759;
+  --orange: #ff9500;
+  --red: #ff3b30;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --card: #1c1c1e;
+    --text: #f5f5f7;
+    --line: #38383a;
+    --blue: #0a84ff;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  padding: env(safe-area-inset-top) 16px
+    calc(24px + env(safe-area-inset-bottom));
+}
+main {
+  max-width: 650px;
+  margin: auto;
+}
+header { padding: 28px 4px 18px; }
+h1 { font-size: 32px; letter-spacing: -1.2px; margin: 5px 0; }
+h2 { font-size: 18px; margin: 0 0 16px; }
+p { line-height: 1.5; }
+.eyebrow {
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+.muted { color: var(--secondary); font-size: 13px; }
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--secondary);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 22px 0;
+}
+.metric {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.metric strong {
+  display: block;
+  font-size: 25px;
+  letter-spacing: -.8px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 5px;
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 48px;
+  border: 0;
+  border-radius: 13px;
+  cursor: pointer;
+  padding: 12px;
+}
+button:disabled { opacity: .4; }
+.primary {
+  background: var(--blue);
+  color: white;
+  width: 100%;
+}
+.secondary {
+  background: var(--bg);
+  color: var(--blue);
+}
+.danger {
+  background: var(--bg);
+  color: var(--red);
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.line:last-child { border-bottom: 0; }
+.line span:last-child { text-align: right; }
+#log {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 12px;
+  height: 210px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 11px/1.6 ui-monospace, monospace;
+}
+footer { padding: 0 6px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">METROVALENCIA · EXPERIMENTAL</div>
+  <h1>Laboratorio 5G</h1>
+  <div class="muted">Diagnóstico GPS · Versión 1.0</div>
+</header>
+
+<section class="card">
+  <h2>Localización</h2>
+  <div class="status">
+    <span class="dot" id="dot"></span>
+    <span id="status">GPS desactivado</span>
+  </div>
+  <div class="metrics">
+    <div class="metric">
+      <span class="muted">Precisión</span>
+      <strong id="accuracy">—</strong>
+    </div>
+    <div class="metric">
+      <span class="muted">Antigüedad</span>
+      <strong id="age">—</strong>
+    </div>
+    <div class="metric">
+      <span class="muted">Posiciones recibidas</span>
+      <strong id="fixes">0</strong>
+    </div>
+    <div class="metric">
+      <span class="muted">Desplazamiento neto</span>
+      <strong id="distance">—</strong>
+    </div>
+  </div>
+  <button class="primary" id="start">
+    <svg viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.8"
+      stroke-linejoin="round">
+      <path d="M21 3L3 10l8 3 3 8z"/>
+    </svg>
+    Activar seguimiento GPS
+  </button>
+  <div class="actions">
+    <button class="secondary" id="refresh" disabled>
+      Actualizar posición
+    </button>
+    <button class="danger" id="stop" disabled>
+      Detener GPS
+    </button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Conectividad</h2>
+  <div class="line">
+    <span>HTTPS</span>
+    <span id="https">—</span>
+  </div>
+  <div class="line">
+    <span>Conexión del navegador</span>
+    <span id="online">—</span>
+  </div>
+  <div class="line">
+    <span>Modo de apertura</span>
+    <span id="mode">—</span>
+  </div>
+  <div class="line">
+    <span>Servidor remoto</span>
+    <span id="server">Sin comprobar</span>
+  </div>
+  <div class="line">
+    <span>Tiempo de respuesta</span>
+    <span id="latency">—</span>
+  </div>
+  <button class="primary" id="ping" style="margin-top:16px">
+    Comprobar conexión remota
+  </button>
+  <p class="muted">
+    Desactiva el Wi-Fi manualmente para comprobar el 5G.
+    El navegador no identifica de forma fiable la tecnología
+    de red del iPhone.
+  </p>
+</section>
+
+<section class="card">
+  <h2>Registro de diagnóstico</h2>
+  <div id="log"></div>
+  <div class="actions">
+    <button class="secondary" id="copy">Copiar registro</button>
+    <button class="danger" id="clear">Limpiar</button>
+  </div>
+</section>
+
+<footer class="muted">
+  La posición permanece en la memoria del dispositivo.
+  No se guardan ni se transmiten coordenadas.
+  El seguimiento se pausa cuando la página queda oculta
+  y se reanuda al volver, si sigue activado.
+  El servidor comprobado en esta versión es GitHub Pages.
+</footer>
+</main>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+let requested = false;
+let watchId = null;
+let generation = 0;
+let lastFix = null;
+let firstFix = null;
+let fixes = 0;
+let pending = false;
+let lastRefresh = 0;
+let events = [];
+let discarded = 0;
+
+const options = {
+  enableHighAccuracy: true,
+  maximumAge: 0,
+  timeout: 15000
+};
+
+function log(message) {
+  events.push(new Date().toISOString() + " | " + message);
+  if (events.length > 5000) {
+    events.shift();
+    discarded++;
+  }
+  $("log").textContent = events.slice(-150).join("\n");
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function status(message, color) {
+  $("status").textContent = message;
+  $("dot").style.background = color;
+}
+
+function distance(a, b) {
+  const rad = n => n * Math.PI / 180;
+  const dLat = rad(b.latitude - a.latitude);
+  const dLon = rad(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.latitude)) *
+    Math.cos(rad(b.latitude)) *
+    Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 *
+    Math.asin(Math.sqrt(Math.min(1, h)));
+}
+
+function valid(position) {
+  const c = position.coords;
+  const age = Date.now() - position.timestamp;
+  return Number.isFinite(c.latitude) &&
+    Number.isFinite(c.longitude) &&
+    Number.isFinite(c.accuracy) &&
+    Math.abs(c.latitude) <= 90 &&
+    Math.abs(c.longitude) <= 180 &&
+    c.accuracy >= 0 &&
+    c.accuracy <= 100 &&
+    age >= 0 &&
+    age <= 120000;
+}
+
+function receive(position, token) {
+  if (token !== generation || !requested || document.hidden) return;
+
+  if (!valid(position)) {
+    log("Posición descartada: precisión o antigüedad no válida");
+    return;
+  }
+
+  lastFix = position;
+  if (!firstFix) firstFix = position;
+
+  fixes++;
+  $("fixes").textContent = fixes;
+  $("accuracy").textContent =
+    "±" + Math.round(position.coords.accuracy) + " m";
+  $("distance").textContent =
+    Math.round(distance(firstFix.coords, position.coords)) + " m";
+
+  const precise = position.coords.accuracy <= 25;
+  status(
+    precise ? "GPS activo · preciso" : "GPS activo · aproximado",
+    precise ? "var(--green)" : "var(--orange)"
+  );
+
+  log("GPS válido | precisión ±" +
+    Math.round(position.coords.accuracy) +
+    " m | antigüedad " +
+    Math.round((Date.now() - position.timestamp) / 1000) + " s");
+
+  updateAge();
+}
+
+function gpsError(error, token) {
+  if (token !== generation || !requested || document.hidden) return;
+
+  const messages = {
+    1: "Permiso denegado",
+    2: "Posición no disponible",
+    3: "Tiempo de espera agotado"
+  };
+
+  status(messages[error.code] || "Error GPS", "var(--orange)");
+  log("Error GPS " + error.code + " | " +
+    (messages[error.code] || "Desconocido"));
+
+  if (error.code === 1) stopGPS();
+}
+
+function pauseGPS() {
+  generation++;
+  pending = false;
+
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+
+  lastFix = null;
+  $("accuracy").textContent = "—";
+  $("age").textContent = "—";
+}
+
+function resumeGPS() {
+  if (!requested || document.hidden || watchId !== null) return;
+
+  if (!navigator.geolocation || !window.isSecureContext) {
+    stopGPS();
+    status("GPS no disponible", "var(--red)");
+    return;
+  }
+
+  const token = ++generation;
+
+  status("Buscando posición…", "var(--blue)");
+  log("Seguimiento GPS iniciado");
+
+  watchId = navigator.geolocation.watchPosition(
+    p => receive(p, token),
+    e => gpsError(e, token),
+    options
+  );
+}
+
+function startGPS() {
+  if (requested) return;
+
+  requested = true;
+  fixes = 0;
+  firstFix = null;
+  lastFix = null;
+  lastRefresh = 0;
+
+  $("fixes").textContent = "0";
+  $("distance").textContent = "—";
+  $("start").disabled = true;
+  $("refresh").disabled = false;
+  $("stop").disabled = false;
+
+  log("Usuario activa GPS");
+  resumeGPS();
+}
+
+function stopGPS() {
+  requested = false;
+  pauseGPS();
+  firstFix = null;
+  $("distance").textContent = "—";
+  $("start").disabled = false;
+  $("refresh").disabled = true;
+  $("stop").disabled = true;
+
+  status("GPS desactivado", "var(--secondary)");
+  log("GPS detenido");
+}
+
+function refreshGPS() {
+  if (!requested || document.hidden || pending) return;
+
+  if (Date.now() - lastRefresh < 30000) {
+    log("Actualización omitida: intervalo mínimo de 30 s");
+    return;
+  }
+
+  pending = true;
+  lastRefresh = Date.now();
+  const token = generation;
+
+  log("Solicitud manual de posición");
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      if (token !== generation) return;
+      pending = false;
+      receive(position, token);
+    },
+    error => {
+      if (token !== generation) return;
+      pending = false;
+      gpsError(error, token);
+    },
+    options
+  );
+}
+
+function updateAge() {
+  if (!lastFix) {
+    $("age").textContent = "—";
+    return;
+  }
+
+  const seconds = Math.max(
+    0, Math.floor((Date.now() - lastFix.timestamp) / 1000)
+  );
+
+  $("age").textContent = seconds + " s";
+
+  if (seconds > 120 && requested && !document.hidden) {
+    status("Posición caducada", "var(--orange)");
+    $("accuracy").textContent = "—";
+  }
+}
+
+function updateNetwork() {
+  $("online").textContent =
+    navigator.onLine ? "Disponible" : "Sin conexión";
+
+  log("Conectividad: " +
+    (navigator.onLine ? "online" : "offline"));
+}
+
+async function ping() {
+  $("ping").disabled = true;
+  $("server").textContent = "Comprobando…";
+  $("latency").textContent = "—";
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  const start = performance.now();
+
+  try {
+    const url = new URL(location.href);
+    url.hash = "";
+    url.searchParams.set("_test", Date.now());
+
+    const response = await fetch(url.href, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: controller.signal
+    });
+
+    if (!response.ok) throw new Error("HTTP " + response.status);
+
+    const ms = Math.round(performance.now() - start);
+    $("server").textContent = "GitHub Pages · OK";
+    $("latency").textContent = ms + " ms";
+    log("Servidor remoto OK | HTTP " + response.status +
+      " | " + ms + " ms");
+
+  } catch (error) {
+    $("server").textContent = "Error de conexión";
+    log("Servidor remoto: " +
+      (error.name === "AbortError" ? "Timeout" : error.message));
+  } finally {
+    clearTimeout(timeout);
+    $("ping").disabled = false;
+  }
+}
+
+function diagnostic() {
+  return [
+    "Metrovalencia GPS LAB 1.0",
+    "Exportación: " + new Date().toISOString(),
+    "Modo: " + $("mode").textContent,
+    "Eventos descartados: " + discarded,
+    "Sin coordenadas GPS",
+    "",
+    ...events
+  ].join("\n");
+}
+
+$("start").addEventListener("click", startGPS);
+$("stop").addEventListener("click", stopGPS);
+$("refresh").addEventListener("click", refreshGPS);
+$("ping").addEventListener("click", ping);
+
+$("copy").addEventListener("click", async () => {
+  const output = diagnostic();
+
+  try {
+    await navigator.clipboard.writeText(output);
+    $("copy").textContent = "Copiado";
+    setTimeout(() => {
+      $("copy").textContent = "Copiar registro";
+    }, 1800);
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = output;
+    field.style.width = "100%";
+    field.rows = 10;
+    $("log").replaceChildren(field);
+    field.focus();
+    field.select();
+  }
+});
+
+$("clear").addEventListener("click", () => {
+  events = [];
+  discarded = 0;
+  log("Registro reiniciado");
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    log("Página oculta");
+    pauseGPS();
+    if (requested) status("GPS en pausa", "var(--secondary)");
+  } else {
+    log("Página visible");
+    if (requested) resumeGPS();
+  }
+});
+
+window.addEventListener("pagehide", pauseGPS);
+window.addEventListener("pageshow", () => {
+  if (requested && !document.hidden) resumeGPS();
+});
+
+window.addEventListener("online", updateNetwork);
+window.addEventListener("offline", updateNetwork);
+
+$("https").textContent =
+  window.isSecureContext ? "Seguro" : "No seguro";
+
+$("mode").textContent =
+  navigator.standalone ||
+  matchMedia("(display-mode: standalone)").matches
+    ? "Pantalla de inicio"
+    : "Navegador";
+
+setInterval(updateAge, 1000);
+log("Laboratorio iniciado");
+updateNetwork();
+</script>
+</body>
+</html>
